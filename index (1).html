@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Happy Birthday Cake</title>
+<meta property="og:title" content="Happy Birthday 🎂">
+<meta property="og:description" content="ASCII birthday cake · art by JIN2 (@jin_22ee)">
+<style>
+html,body{margin:0;height:100%;background:#000;color:#78707f;font:13px monospace}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+canvas{width:min(100vw,calc((100vh - 90px)*1.125));aspect-ratio:1080/960;cursor:pointer}
+button{background:none;border:1px solid #ff7ab6;color:#ff7ab6;border-radius:20px;padding:8px 22px;font:14px monospace}
+a{color:#ff7ab6}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="960"></canvas>
+<button id="again">↻ Replay</button>
+<div>Art &amp; original code © 2026 JIN2 · <a href="https://instagram.com/jin_22ee">@jin_22ee</a> · web version</div>
+<script>
+// Web port of "Birthday Cake" (birthday_cake.py), (c) 2026 JIN2 (@jin_22ee). All rights reserved.
+// See LICENSE.txt. Not for sale or commercial use.
+const TAU=Math.PI*2, LOOP=18, BUILD=3.4, CW=9, CH=14, W=1080, H=960;
+const COLS=W/CW|0, ROWS=H/CH|0, ASPECT=(COLS*CW)/(ROWS*CH), N_=COLS*ROWS, F=2.9;
+const POOLS=["1il!;:","rtfjcvxz=+","aeoun0{}[]<>","08B$#&%Q"];
+const CHARS=" .,:~+*^01|/\\-_#()x"+POOLS.join("");
+const AT={}; [...CHARS].forEach((c,i)=>AT[c]=i);
+const FILL=POOLS.map(p=>Array.from({length:12},(_,k)=>AT[p[k%p.length]]));
+const [SPONGE,CRUST,CREAM,FROST,RED,RED_HI,PLATE,GOLD,CORE,FLAME,GLOW,WICK,LIT_S,LIT_F,HAPPY,BDAY]=Array.from({length:16},(_,i)=>i);
+const COLORS=[[236,160,52],[150,84,36],[255,250,238],[255,246,232],[240,50,70],[255,140,150],[232,222,206],[228,176,84],
+ [255,250,228],[255,158,52],[255,184,96],[90,70,60],[255,184,72],[255,226,168],[255,212,138],[255,176,204],
+ [255,96,160],[70,160,255],[60,200,110],[255,214,50],[255,128,40],[245,245,255]];
+const clip=(x,a,b)=>x<a?a:x>b?b:x;
+const smooth=x=>{x=clip(x,0,1);return x*x*(3-2*x)};
+const int=Math.trunc;
+function rng(seed){let s=seed>>>0;const r=()=>{s=s+0x6D2B79F5>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};
+ r.u=(a,b)=>a+r()*(b-a); r.n=()=>Math.sqrt(-2*Math.log(1-r()))*Math.cos(TAU*r()); r.dot=()=>16+(r()*6|0); return r}
+
+// camera
+const sub=(a,b)=>a.map((v,i)=>v-b[i]), dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const norm=a=>{const l=Math.hypot(...a);return a.map(v=>v/l)};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const EYE=[1,2.6,7], FWD=norm(sub([1,1.45,0],EYE)), RIGHT=norm(cross(FWD,[0,1,0])), UP=cross(RIGHT,FWD), VIEW=FWD.map(v=>-v);
+
+// cake slice
+const R=1.6, FT=0.08, TOP=0.98, A0=-28*Math.PI/180, A1=30*Math.PI/180, CX=0.62*R;
+function frosting(x,z){
+ const r=Math.hypot(x,z), a=Math.atan2(-z,x);
+ const edge=0.15*Math.exp(-(((r-1.3)/0.26)**2))*(0.55+0.45*Math.sin(a*22-r*14));
+ const d=Math.hypot(x-CX,z);
+ const swirl=0.2*Math.exp(-((d/0.34)**2))*(0.6+0.4*Math.sin(Math.atan2(z,x-CX)*3+d*30));
+ return TOP+0.04+edge+swirl;
+}
+const BASE=frosting(CX,0)-0.05, WICK_TOP=BASE+0.69;
+const pts=[];
+(function(){
+ const g=rng(7), add=(p,n,t,k)=>pts.push({p,n,t,k});
+ const ring=a=>[Math.cos(a),0,-Math.sin(a)];
+ for(const [a,side] of [[A0,1],[A1,-1]]) for(let i=0;i<9000;i++){
+  const r=g.u(0,R+FT), y=g.u(0,TOP);
+  const crust=y<0.05||(y>0.37&&y<0.42)||(y>0.56&&y<0.6)||(y>0.9&&y<0.95);
+  const cream=y>0.42&&y<0.56, fr=y>=0.950222||r>R;
+  add([r*Math.cos(a),y,-r*Math.sin(a)],[side*Math.sin(a),0,side*Math.cos(a)],fr?FROST:cream?CREAM:crust?CRUST:SPONGE,fr?3:cream?2:1);
+ }
+ for(let i=0;i<9000;i++){
+  const a=g.u(A0,A1), y=g.u(0,TOP+0.040222), r=R+FT+0.025*Math.sin(a*40+y*9);
+  add([r*Math.cos(a),y,-r*Math.sin(a)],ring(a),FROST,3);
+ }
+ for(let i=0;i<12000;i++){
+  const r=(R+FT)*Math.sqrt(g()), a=g.u(A0,A1), x=r*Math.cos(a), z=-r*Math.sin(a), e=0.01, y=frosting(x,z);
+  add([x,y,z],norm([-(frosting(x+e,z)-y)/e,1,-(frosting(x,z+e)-y)/e]),FROST,3);
+ }
+ for(let i=0;i<2500;i++){
+  const a=g.u(0,TAU), y=g.u(0,0.620222), c=Math.cos(a), s=Math.sin(a);
+  add([CX+0.075*c,BASE+y,0.075*s],[c,0,s],Math.sin(a+y*16)>0.45?RED_HI:RED,4);
+ }
+ for(let i=0;i<30;i++) add([CX,BASE+0.62+0.07*i/29,0],[0,0,1],WICK,4);
+ for(let i=0;i<9000;i++){
+  const a=g.u(0,TAU), u=Math.sqrt(g()), r=u*(1.3+0.06*Math.sin(a*12));
+  add([1+r*Math.cos(a),-0.02+0.06*u**4,r*Math.sin(a)],[0,1,0],u>0.93?GOLD:PLATE,0);
+ }
+ for(let i=0;i<3000;i++){
+  const a=g.u(0,TAU), y=g.u(-0.1,0.04), r=1.3+0.06*Math.sin(a*12);
+  add([1+r*Math.cos(a),y,r*Math.sin(a)],[Math.cos(a),0,Math.sin(a)],GOLD,0);
+ }
+ for(let i=0;i<110;i++){
+  let c;
+  if(i<90){
+   const r=g.u(0.25,R), a=g.u(A0+0.05,A1-0.05); c=[r*Math.cos(a),0,-r*Math.sin(a)];
+   if(Math.hypot(c[0]-CX,c[2])<0.12) continue;
+   c[1]=frosting(c[0],c[2])+0.02;
+  }else{const a=g.u(1.2,4.6), r=g.u(0.95,1.2); c=[1+r*Math.cos(a),0,r*Math.sin(a)]}
+  const d=norm([g.n(),g.n()*0.3,g.n()]), col=g.dot();
+  for(let j=0;j<10;j++){const s=-0.06+0.12*j/9; add([c[0]+s*d[0],c[1]+s*d[1],c[2]+s*d[2]],[0,1,0],col,5)}
+ }
+ const grain=rng(5);
+ for(const q of pts){
+  q.order=(q.p[1]+0.12)/2.3+g.u(0,0.1);
+  q.fly=g()<1/30?[g.n()*2.2,g.n()*2.2,g.n()*2.2]:[0,0,0];
+  q.grain=(q.t===SPONGE||q.t===CRUST)?grain.u(0.6,1):1;
+ }
+})();
+
+const flicker=t=>0.82+0.1*Math.sin(t*13)+0.06*Math.sin(t*29+1)+0.04*Math.sin(t*47+2);
+const FL=(()=>{const g=rng(3);return Array.from({length:900},()=>[g.u(-1,1),g()])})();
+
+// frame buffers
+const chr=new Int16Array(N_), lum=new Float32Array(N_), tag=new Int16Array(N_), part=new Int8Array(N_), depth=new Float32Array(N_),
+      body=new Uint8Array(N_), HS=new Int32Array(N_);
+for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) HS[r*COLS+c]=(r*7919+c*104729)%9973;
+
+function plot(x,y,z,s,t,k){
+ const rx=x-EYE[0], ry=y-EYE[1], rz=z-EYE[2];
+ const cz=rx*FWD[0]+ry*FWD[1]+rz*FWD[2]; if(cz<=0.2) return;
+ const sx=int((0.5+(rx*RIGHT[0]+ry*RIGHT[1]+rz*RIGHT[2])/cz*F*0.5)*COLS);
+ const sy=int((0.5-(rx*UP[0]+ry*UP[1]+rz*UP[2])/cz*F*0.5*ASPECT)*ROWS);
+ if(sx<0||sx>=COLS||sy<0||sy>=ROWS) return;
+ const i=sy*COLS+sx;
+ if(cz<depth[i]){depth[i]=cz;part[i]=k;lum[i]=s;tag[i]=t}
+}
+function outline(gx,gy){
+ const ax=Math.abs(gx), ay=Math.abs(gy);
+ if(ax+ay===0) return AT["+"];
+ if(ax>2*ay) return AT["|"];
+ if(ay>2*ax) return gy>0?AT["_"]:AT["-"];
+ return gx*gy>0?AT["/"]:AT["\\"];
+}
+
+// HAPPY / BIRTHDAY
+const tc=document.createElement("canvas"); tc.width=COLS*CW; tc.height=ROWS*CH;
+const tx=tc.getContext("2d",{willReadFrequently:true}), TEXT=new Map();
+function word(text,scale,cy){
+ scale=Math.round(scale*50)/50; const key=text+scale;
+ if(TEXT.has(key)) return TEXT.get(key);
+ tx.fillStyle="#000"; tx.fillRect(0,0,tc.width,tc.height);
+ const font=px=>`900 ${px}px "Segoe UI Black","Arial Black",Roboto,Arial,sans-serif`;
+ let px=136*scale; tx.font=font(px);
+ const max=tc.width*0.88*Math.max(1,scale), w=tx.measureText(text).width;
+ if(w>max){px*=max/w; tx.font=font(px)}
+ tx.fillStyle="#fff"; tx.textAlign="center"; tx.textBaseline="middle"; tx.fillText(text,tc.width/2,cy*CH);
+ const d=tx.getImageData(0,0,tc.width,tc.height).data, cov=new Float32Array(N_);
+ for(let y=0;y<tc.height;y++){const r=y/CH|0; for(let x=0;x<tc.width;x++) cov[r*COLS+(x/CW|0)]+=d[(y*tc.width+x)*4]}
+ for(let i=0;i<N_;i++) cov[i]/=255*CW*CH;
+ TEXT.set(key,cov); return cov;
+}
+const pop=p=>{const c=1.70158,q=p-1;return 1+(c+1)*q**3+c*q**2};
+
+function rays(cy,cx,reach,tg){
+ const put=(y,x,ch,v)=>{if(y>=0&&y<ROWS&&x>=0&&x<COLS){const i=y*COLS+x;if(lum[i]<v){chr[i]=AT[ch];lum[i]=v;tag[i]=tg}}};
+ for(let d=1;d<=reach;d++){
+  const fade=1-d/(reach+1);
+  for(const [dy,dx,ch] of [[0,1,"-"],[0,-1,"-"],[1,0,"|"],[-1,0,"|"]]) put(cy+dy*d,cx+dx*d*2,ch,fade);
+  if(d<=(reach>>1)) for(const [dy,dx,ch] of [[1,1,"\\"],[-1,-1,"\\"],[1,-1,"/"],[-1,1,"/"]]) put(cy+dy*d,cx+dx*d,ch,fade*0.7);
+ }
+ chr[cy*COLS+cx]=AT["*"]; lum[cy*COLS+cx]=1;
+}
+
+const CRUMB=[..."o0ae.:o0"].map(c=>AT[c]), NOTIN=new Set([..."/|\\-_+"].map(c=>AT[c]));
+
+function frame(t){
+ const turn=0.95+0.08*Math.sin(t*0.5), cs=Math.cos(turn), sn=Math.sin(turn);
+ const rot=(x,y,z)=>[cs*(x-1)+sn*z+1,y,-sn*(x-1)+cs*z];
+ const head=(t-0.2)/(BUILD-0.2)*1.25, on=smooth((t-4.4)/0.8), f=flicker(t);
+ const tip=rot(CX,WICK_TOP,0), light=[tip[0]+0.03*Math.sin(t*2.3),tip[1]+0.18,tip[2]+0.05];
+ const key=norm([-0.5,0.8,0.6]), rim=[0.8,0.3,-0.5];
+ const hk=norm(key.map((v,i)=>v+VIEW[i])), hr=norm(rim.map((v,i)=>v+VIEW[i]));
+ depth.fill(99); part.fill(-1); lum.fill(0); tag.fill(0);
+ for(const q of pts){
+  const rev=smooth((head-q.order)/0.12); if(rev<=0.01) continue;
+  const p=q.p, n=q.n, px=p[0]-1;
+  const x=cs*px+sn*p[2]+1+(1-rev)*q.fly[0], y=p[1]+(1-rev)*q.fly[1], z=-sn*px+cs*p[2]+(1-rev)*q.fly[2];
+  const nx=cs*n[0]+sn*n[2], ny=n[1], nz=-sn*n[0]+cs*n[2];
+  const diff=clip(nx*key[0]+ny*key[1]+nz*key[2],0,1);
+  const a=clip(nx*hk[0]+ny*hk[1]+nz*hk[2],0,1), b=clip(nx*hr[0]+ny*hr[1]+nz*hr[2],0,1);
+  const spec=a**24+0.7*b**18;
+  const dx=light[0]-x, dy=light[1]-y, dz=light[2]-z, dist=Math.hypot(dx,dy,dz);
+  const glow=on*f*(0.3+0.7*clip((nx*dx+ny*dy+nz*dz)/dist,0,1))*Math.exp(-((dist/1.6)**2))*1.3;
+  const shade=(0.3+0.45*diff+0.12*spec+0.45*glow)*rev*q.grain*(q.k===0?0.6:1);
+  let T=q.t; if(glow>0.3){if(T===SPONGE||T===CRUST)T=LIT_S;else if(T===FROST)T=LIT_F}
+  plot(x,y,z,shade,T,q.k);
+ }
+ const grow=smooth((t-4.3)/0.7);
+ if(grow>0){
+  const lean=0.05*Math.sin(t*2.3)+0.02*Math.sin(t*7), hgt=0.6*f*grow;
+  for(const [u,v] of FL){
+   const width=0.15*Math.sin(Math.PI*v**0.75)*(1-0.35*v), core=Math.abs(u)<0.5&&v<0.62;
+   plot(tip[0]+u*width*grow+lean*v*v, tip[1]+(v-0.12)*hgt, tip[2]+0.05, (core?1:0.82)*(0.6+0.4*grow), core?CORE:FLAME, 6);
+  }
+ }
+ let count=0;
+ for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+  const i=r*COLS+c, h=HS[i];
+  body[i]=part[i]>=0; if(!body[i]){chr[i]=0;continue} count++;
+  let gx=0,gy=0,edge=false;
+  for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){
+   if(!dx&&!dy) continue;
+   const y=r+dy,x=c+dx,j=y*COLS+x, inside=y>=0&&y<ROWS&&x>=0&&x<COLS, nb=inside?part[j]:-1, nz=inside?depth[j]:99;
+   if(nb<0||(nb!==part[i]&&nz>depth[i]+0.035)){gx+=dx;gy+=dy;if(!dx||!dy)edge=true}
+  }
+  if(edge){chr[i]=outline(gx,gy);lum[i]=Math.max(0.5,lum[i])}
+  else{chr[i]=FILL[clip(int(lum[i]*3.2),0,3)][(h+int(t*4+h%11))%12];lum[i]=clip(lum[i],0,1)}
+ }
+ const [cy,cx]=(()=>{const rel=sub(light,EYE),z=dot(rel,FWD);return[int((0.5-dot(rel,UP)/z*F*0.5*ASPECT)*ROWS),int((0.5+dot(rel,RIGHT)/z*F*0.5)*COLS)]})();
+ const rg=(6+1.5*f)*on;
+ for(let i=0;i<N_;i++){
+  const h=HS[i], T=tag[i], r=i/COLS|0, c=i%COLS;
+  if(body[i]&&!NOTIN.has(chr[i])){
+   if(T===SPONGE||T===LIT_S) chr[i]=CRUMB[(h+int(t*2)*(h%3===0))%8];
+   else if(T===CRUST||T===GOLD) chr[i]=AT["="];
+   else if(T===CREAM){chr[i]=AT["~"];lum[i]=Math.max(lum[i],0.85)}
+   else if(T===FROST||T===LIT_F) chr[i]=h%5===0?AT["^"]:AT["~"];
+   else if(T===PLATE) chr[i]=h%4===0?AT[":"]:AT["."];
+  }
+  if(body[i]&&T===PLATE) lum[i]*=0.8;
+  if(on>0&&chr[i]===0){
+   const fall=1-Math.hypot(r-cy,(c-cx)*9/14)/rg;
+   if(fall>0&&(h+int(t*9))%3!==0){chr[i]=AT[fall<0.4?".":fall<0.7?":":"+"];lum[i]=0.6*fall*on*f;tag[i]=GLOW}
+  }
+ }
+ if(t>4.3&&t<5.4){
+  const k=(t-4.3)/1.1;
+  for(let i=0;i<14;i++){
+   const a=i*2.4+k*3, y=int(cy+2-k*7*(0.6+0.4*(i%3))+Math.sin(a)*2), x=int(cx+Math.cos(a)*(2+k*9)), j=y*COLS+x;
+   if(y>=0&&y<ROWS&&x>=0&&x<COLS&&chr[j]===0){chr[j]=AT[i%2?"*":"+"];lum[j]=1-k;tag[j]=CORE}
+  }
+ }
+ let pieces=0; const g=rng(11);
+ for(let i=0;i<110;i++){
+  const x0=g.u(0,COLS),speed=g.u(4,9),delay=g.u(0,5),amp=g.u(1,4),w=g.u(1,2.5),ph=g.u(0,TAU),col=g.dot();
+  const age=t-6.2-delay; if(age<0) continue;
+  const y=int(age*speed%(ROWS+4))-2, x=int(x0+amp*Math.sin(w*t+ph)), j=y*COLS+x;
+  if(y>=0&&y<ROWS&&x>=0&&x<COLS&&(chr[j]===0||tag[j]===GLOW)){
+   chr[j]=AT[i%7?"-/|\\"[int(t*w*3+ph)%4]:"o"];lum[j]=0.85;tag[j]=col;pieces++;
+  }
+ }
+ for(const [text,ts,row,tg] of [["HAPPY",8,0.09,HAPPY],["BIRTHDAY",8.55,0.21,BDAY]]){
+  const p=clip((t-ts)/0.5,0,1); if(p<=0) continue;
+  const cov=word(text,1.55-0.55*pop(p),ROWS*row), show=smooth(p*1.6);
+  const at=(r,c)=>cov[(r+ROWS)%ROWS*COLS+(c+COLS)%COLS];
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+   const i=r*COLS+c, h=HS[i];
+   if(!(cov[i]>0.45&&(h%997)/997<show)) continue;
+   const l=at(r,c-1),rr=at(r,c+1),u=at(r-1,c),d=at(r+1,c);
+   chr[i]=(l<0.45||rr<0.45||u<0.45||d<0.45)?outline(-(rr-l)*10,-(d-u)*10):FILL[3][(h+int(t*4)+h%11)%12];
+   lum[i]=clip((0.8+0.2*Math.sin(t*3-c*0.12))*(1+0.5*(1-p)),0,1); tag[i]=tg;
+  }
+ }
+ if(t>9.6){
+  const lit=[]; for(let i=0;i<N_;i++) if(tag[i]===HAPPY) lit.push(i);
+  for(let n=0;n<2;n++){
+   const q=int(t*1.3+n*0.5); if(!lit.length) continue;
+   const i=lit[(q*7919+n*104729)%lit.length];
+   rays(i/COLS|0,i%COLS,int(2+4*Math.sin((t*1.3+n*0.5)%1*Math.PI)),CORE);
+  }
+ }
+ return {candle:on>0.5?"lit":"off",flame:f*on,confetti:pieces,count};
+}
+
+// drawing
+const mk=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return c};
+const screen=document.getElementById("c"), sx=screen.getContext("2d");
+const shape=mk(COLS*CW,ROWS*CH), shx=shape.getContext("2d"), trail=mk(W,H), trx=trail.getContext("2d");
+const ATLAS=(()=>{
+ const c=mk(CW,CH), x=c.getContext("2d",{willReadFrequently:true});
+ return [...CHARS].map(ch=>{
+  x.fillStyle="#000";x.fillRect(0,0,CW,CH);x.fillStyle="#fff";x.font="14px Consolas,Menlo,'DejaVu Sans Mono',monospace";
+  x.textAlign="center";x.textBaseline="middle";x.fillText(ch,CW/2,CH/2+1);
+  const d=x.getImageData(0,0,CW,CH).data; return Float32Array.from({length:CW*CH},(_,i)=>d[i*4]/255);
+ });
+})();
+const img=shx.createImageData(shape.width,shape.height);
+const small=[4,8].map(k=>mk(W/k,H/k)), tiny=mk(W/16,H/16);
+
+function render(t){
+ const info=frame(t), d=img.data;
+ for(let i=3;i<d.length;i+=4){d[i-3]=d[i-2]=d[i-1]=0;d[i]=255}
+ for(let i=0;i<N_;i++){
+  if(!chr[i]) continue;
+  const col=COLORS[clip(tag[i],0,21)], l=clip(lum[i],0,1), m=ATLAS[chr[i]], r=i/COLS|0, c=i%COLS;
+  for(let y=0;y<CH;y++){let o=((r*CH+y)*shape.width+c*CW)*4;
+   for(let x=0;x<CW;x++,o+=4){const v=m[y*CW+x]*l;d[o]=col[0]*v;d[o+1]=col[1]*v;d[o+2]=col[2]*v}}
+ }
+ shx.putImageData(img,0,0);
+ trx.globalCompositeOperation="source-over"; trx.fillStyle="rgba(0,0,0,0.6)"; trx.fillRect(0,0,W,H);
+ trx.globalCompositeOperation="lighten"; trx.drawImage(shape,0,0);
+ sx.globalCompositeOperation="source-over"; sx.globalAlpha=1; sx.fillStyle="#000"; sx.fillRect(0,0,W,H); sx.drawImage(trail,0,0);
+ // soft glow (downscale then upscale, works on every phone)
+ for(const s of small) s.getContext("2d").drawImage(trail,0,0,s.width,s.height);
+ tiny.getContext("2d").drawImage(small[1],0,0,tiny.width,tiny.height);
+ sx.globalCompositeOperation="lighter"; sx.imageSmoothingQuality="high";
+ sx.globalAlpha=0.6; sx.drawImage(small[0],0,0,W,H);
+ sx.globalAlpha=0.3; sx.drawImage(tiny,0,0,W,H);
+ sx.globalAlpha=1; sx.globalCompositeOperation="source-over";
+ sx.font="17px monospace"; sx.textBaseline="top"; const y=H-70;
+ sx.fillStyle="#ff7ab6"; sx.textAlign="right"; sx.fillText(`${int(t*2)%2?" ":"●"} t ${t.toFixed(2).padStart(5,"0")}s`,W-64,30); sx.textAlign="left";
+ sx.fillStyle="#787080"; sx.fillText("@jin_22ee · 2026",64,y-26);
+ sx.fillStyle="#6e6878"; sx.fillText(`candle ${info.candle}   flame ${info.flame.toFixed(2)}   confetti ${info.confetti}`,64,y);
+ sx.fillText("letters "+String(info.count).padStart(5,"0"),64,y+26);
+}
+
+let t=0, paused=false, last=null;
+const reset=()=>{t=0;paused=false;trx.globalCompositeOperation="source-over";trx.clearRect(0,0,W,H)};
+function tick(now){
+ requestAnimationFrame(tick);
+ if(last===null) last=now;
+ const dt=(now-last)/1000; if(dt<1/31) return; last=now;
+ if(paused) return;
+ t+=Math.min(dt,1/15); if(t>LOOP) reset();
+ render(t);
+}
+screen.onclick=()=>paused=!paused;
+document.getElementById("again").onclick=reset;
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
